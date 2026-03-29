@@ -37,7 +37,7 @@ export default function HomeClient() {
     );
   }
 
-  if (!user) {
+  if (!user || !user.email) {
     return redirect(ROUTE_WELCOME);
   }
 
