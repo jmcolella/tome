@@ -29,6 +29,7 @@ function useEditBook() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["books"] });
+      queryClient.invalidateQueries({ queryKey: ["bookEvents"] });
     },
   });
 }

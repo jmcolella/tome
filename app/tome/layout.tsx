@@ -34,7 +34,7 @@ export default function TombLayout({
         </Link>
         {!isLoading && user && <UserAvatar />}
       </Layout.Header>
-      <Layout.Content style={{ padding: token.paddingLG, flex: 1 }}>
+      <Layout.Content style={{ padding: token.paddingLG, flex: 1, overflow: "auto" }}>
         {children}
       </Layout.Content>
       <Layout.Footer

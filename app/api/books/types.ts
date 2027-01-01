@@ -24,6 +24,10 @@ export interface EditBookApiInput {
   title?: string;
   author?: string;
   totalPages?: number;
+  /** YYYY-MM-DD, or null to clear the date. */
+  startDate?: string | null;
+  /** YYYY-MM-DD, or null to clear the date. */
+  endDate?: string | null;
 }
 
 export class BookApiEntity {
@@ -36,6 +40,8 @@ export class BookApiEntity {
   public readonly currentPage: number | null;
   public readonly librarySid: string | null;
   public readonly userId: string;
+  public readonly startDate: Date | null;
+  public readonly endDate: Date | null;
 
   constructor(book: Book) {
     this.sid = book.sid;
@@ -47,6 +53,8 @@ export class BookApiEntity {
     this.currentPage = book.currentPage;
     this.librarySid = book.librarySid;
     this.userId = book.userId;
+    this.startDate = book.startDate;
+    this.endDate = book.endDate;
   }
 }
 

@@ -1,10 +1,26 @@
 "use client";
 
-import { Input, Button, Alert } from "antd";
+import { Input, Button, Alert, DatePicker, Typography } from "antd";
 import { useForm } from "@tanstack/react-form";
 import { EditBookApiInput, BookApiEntity } from "@/app/api/books/types";
 import useEditBook from "@/app/tome/hooks/books/useEditBook";
+import { formatDate } from "@/app/tome/utils/dateUtils";
+import dayjs from "dayjs";
 import { useState } from "react";
+
+const { Text } = Typography;
+
+const API_DATE_FORMAT = "YYYY-MM-DD";
+
+interface DateFieldConfig {
+  name: "startDate" | "endDate";
+  label: string;
+}
+
+const dateFields: DateFieldConfig[] = [
+  { name: "startDate", label: "Date Started" },
+  { name: "endDate", label: "Date Finished" },
+];
 
 interface EditBookFormProps {
   book: BookApiEntity;
@@ -20,6 +36,8 @@ export default function EditBookForm({ book, onSuccess }: EditBookFormProps) {
       title: book.title,
       author: book.authorName || "",
       totalPages: book.totalPages?.toString() || "",
+      startDate: formatDate(book.startDate, API_DATE_FORMAT),
+      endDate: formatDate(book.endDate, API_DATE_FORMAT),
     },
     onSubmit: async ({ value }) => {
       setError(null);
@@ -35,6 +53,13 @@ export default function EditBookForm({ book, onSuccess }: EditBookFormProps) {
       }
       if (value.totalPages !== book.totalPages?.toString()) {
         payload.totalPages = Number(value.totalPages);
+      }
+      // An emptied date is sent as null to clear it
+      if (value.startDate !== formatDate(book.startDate, API_DATE_FORMAT)) {
+        payload.startDate = value.startDate || null;
+      }
+      if (value.endDate !== formatDate(book.endDate, API_DATE_FORMAT)) {
+        payload.endDate = value.endDate || null;
       }
 
       // Check if any fields changed
@@ -71,7 +96,7 @@ export default function EditBookForm({ book, onSuccess }: EditBookFormProps) {
     >
       {error && (
         <Alert
-          message={error}
+          title={error}
           type="error"
           closable
           onClose={() => setError(null)}
@@ -186,6 +211,39 @@ export default function EditBookForm({ book, onSuccess }: EditBookFormProps) {
           </div>
         )}
       </form.Field>
+
+      <div style={{ display: "flex", gap: 16 }}>
+        {dateFields.map(({ name, label }) => (
+          <form.Field key={name} name={name}>
+            {(field) => (
+              <div style={{ flex: 1 }}>
+                <label
+                  htmlFor={field.name}
+                  style={{ display: "block", marginBottom: 8 }}
+                >
+                  {label}
+                </label>
+                <DatePicker
+                  id={field.name}
+                  style={{ width: "100%" }}
+                  value={field.state.value ? dayjs(field.state.value) : null}
+                  onChange={(date) =>
+                    field.handleChange(date ? date.format(API_DATE_FORMAT) : "")
+                  }
+                  onBlur={field.handleBlur}
+                  disabledDate={(date) => date.isAfter(dayjs(), "day")}
+                />
+              </div>
+            )}
+          </form.Field>
+        ))}
+      </div>
+      <Text
+        type="secondary"
+        style={{ display: "block", marginTop: 8, marginBottom: 16 }}
+      >
+        Setting or clearing a date also updates the book&apos;s status.
+      </Text>
 
       <Button
         type="primary"

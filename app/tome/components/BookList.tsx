@@ -120,10 +120,10 @@ export default function BookList() {
         </div>
       )}
 
-      {readingBooks.length > 6 && (
-        <Text type="secondary" style={{ fontSize: 12 }}>
-          <Link href={ROUTE_BOOKS}>See more books</Link>
-        </Text>
+      {books.length > displayedBooks.length && (
+        <div style={{ marginTop: token.marginSM }}>
+          <Link href={ROUTE_BOOKS}>View all books ({books.length})</Link>
+        </div>
       )}
 
       <AddBookModal

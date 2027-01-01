@@ -58,9 +58,16 @@ export function useBookMetrics(
           e.eventType === BookEventType.PROGRESS
       ) || sortedEvents[0];
 
-    const completedEvent = sortedEvents.find(
-      (e) => e.eventType === BookEventType.COMPLETED
+    // A book that was resumed after being completed is no longer complete
+    const lastStartOrCompletion = sortedEvents.findLast(
+      (e) =>
+        e.eventType === BookEventType.STARTED ||
+        e.eventType === BookEventType.COMPLETED
     );
+    const completedEvent =
+      lastStartOrCompletion?.eventType === BookEventType.COMPLETED
+        ? lastStartOrCompletion
+        : undefined;
 
     const startDate = dayjs(startEvent.dateEffective);
     const endDate = completedEvent
@@ -152,7 +159,7 @@ export function useBookMetrics(
       estimatedCompletion,
       isCompleted: !!completedEvent,
       percentComplete: book.totalPages
-        ? (currentPage / book.totalPages) * 100
+        ? Math.round((currentPage / book.totalPages) * 100)
         : 0,
       currentPage,
       progressEvents,

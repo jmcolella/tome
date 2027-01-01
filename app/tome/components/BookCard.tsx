@@ -3,6 +3,7 @@
 import { Card, Progress, Typography, theme, Divider } from "antd";
 import { BookApiEntity } from "@/app/api/books/types";
 import BookActions from "@/app/tome/components/BookActions";
+import { getProgressPercent } from "@/app/tome/utils/bookUtils";
 import dayjs from "dayjs";
 import relativeTime from "dayjs/plugin/relativeTime";
 
@@ -19,10 +20,7 @@ interface BookCardProps {
 export default function BookCard({ book, onClick, showActions }: BookCardProps) {
   const { token } = theme.useToken();
 
-  const progress =
-    book.totalPages && book.currentPage !== null
-      ? Math.round((book.currentPage / book.totalPages) * 100)
-      : 0;
+  const progress = getProgressPercent(book) ?? 0;
 
   const createdAt = dayjs(book.datetimeCreated).fromNow();
 
