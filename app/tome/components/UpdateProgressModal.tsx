@@ -1,6 +1,6 @@
 "use client";
 
-import { Modal, Button, Space, DatePicker, Input, Alert } from "antd";
+import { Modal, Button, Space, DatePicker, Input, Alert, message } from "antd";
 import { useForm } from "@tanstack/react-form";
 import dayjs, { Dayjs } from "dayjs";
 import useUpdateProgress from "@/app/tome/hooks/books/useUpdateProgress";
@@ -28,12 +28,22 @@ export default function UpdateProgressModal({
     },
     onSubmit: async ({ value }) => {
       try {
-        console.log("value", value);
+        // Check if this will trigger autocomplete
+        const willAutoComplete =
+          book.totalPages &&
+          Number(value.currentPage) === book.totalPages;
+
         await updateProgress.mutateAsync({
           bookId: book.sid,
           dateEffective: value.dateEffective,
           currentPage: Number(value.currentPage),
         });
+
+        // Show notification if autocomplete happened
+        if (willAutoComplete) {
+          message.success("🎉 Book completed! Moved to Finished.");
+        }
+
         onSuccess();
         onClose();
         form.reset();
