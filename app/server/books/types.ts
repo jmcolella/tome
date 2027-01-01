@@ -33,6 +33,8 @@ export class Book {
   public readonly totalPages: BookModel["total_pages"];
   public readonly librarySid: BookModel["library_sid"];
   public readonly userId: BookModel["user_id"];
+  public readonly startDate: BookModel["start_date"];
+  public readonly endDate: BookModel["end_date"];
 
   constructor(data: BookModel) {
     this.sid = data.sid;
@@ -47,6 +49,8 @@ export class Book {
     this.currentPage = data.current_page;
     this.librarySid = data.library_sid;
     this.userId = data.user_id;
+    this.startDate = data.start_date;
+    this.endDate = data.end_date;
   }
 }
 

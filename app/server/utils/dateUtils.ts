@@ -27,3 +27,21 @@ export function getTodayStartOfDay(): Date {
   today.setHours(0, 0, 0, 0);
   return today;
 }
+
+/**
+ * Parses a YYYY-MM-DD string as UTC midnight, which is how DATE columns are
+ * returned from the database. Use this when comparing against stored dates.
+ *
+ * @param dateString - Date string in YYYY-MM-DD format
+ * @returns Date object, or null if the string is not a real calendar date
+ */
+export function parseDateOnlyUtc(dateString: string): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateString)) {
+    return null;
+  }
+
+  const date = new Date(`${dateString}T00:00:00.000Z`);
+  const isRealDate =
+    !isNaN(date.getTime()) && date.toISOString().startsWith(dateString);
+  return isRealDate ? date : null;
+}

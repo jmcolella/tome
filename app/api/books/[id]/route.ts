@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import { updateBookService } from "@/app/server/books/booksService";
 import { BookApiEntity, EditBookApiInput } from "@/app/api/books/types";
+import { parseDateOnlyUtc } from "@/app/server/utils/dateUtils";
 
 export async function PATCH(
   request: Request,
@@ -36,10 +37,16 @@ export async function PATCH(
   }
 
   // Validate that at least one field is provided
-  if (!body.title && !body.author && !body.totalPages) {
+  if (
+    !body.title &&
+    !body.author &&
+    !body.totalPages &&
+    body.startDate === undefined &&
+    body.endDate === undefined
+  ) {
     return new Response(
       JSON.stringify({
-        error: "At least one field (title, author, totalPages) must be provided",
+        error: "At least one field (title, author, totalPages, startDate, endDate) must be provided",
         data: null,
       }),
       { status: 400 }
@@ -57,12 +64,30 @@ export async function PATCH(
     );
   }
 
+  // Undefined leaves a date unchanged, null clears it
+  const startDate = body.startDate && parseDateOnlyUtc(body.startDate);
+  const endDate = body.endDate && parseDateOnlyUtc(body.endDate);
+
+  if (
+    (body.startDate && !startDate) ||
+    (body.endDate && !endDate) ||
+    startDate === "" ||
+    endDate === ""
+  ) {
+    return new Response(
+      JSON.stringify({ error: "Dates must use YYYY-MM-DD format", data: null }),
+      { status: 400 }
+    );
+  }
+
   const { book, error } = await updateBookService({
     bookId,
     userId,
     title: body.title,
     authorName: body.author,
     totalPages: body.totalPages,
+    startDate,
+    endDate,
   });
 
   if (error || !book) {

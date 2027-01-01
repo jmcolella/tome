@@ -67,7 +67,7 @@ export default function HomeClient() {
       <div style={{ width: "100%", maxWidth: 1200, paddingLeft: token.paddingLG, paddingRight: token.paddingLG, marginBottom: token.marginMD, display: "flex", justifyContent: "center" }}>
         <Link href={ROUTE_BOOKS}>
           <Button type="default" icon={<BookOutlined />} size="large">
-            View Library
+            View All Books
           </Button>
         </Link>
       </div>

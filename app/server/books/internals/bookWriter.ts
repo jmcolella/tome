@@ -7,6 +7,10 @@ import { getBookById } from "@/app/server/books/internals/bookReader";
 import { queryBookEventsAtLatestVersion } from "@/app/server/books/internals/bookEventReader";
 import { getLatestBookEventVersion } from "@/app/server/books/internals/bookEventVersionReader";
 import { createBookEventVersion } from "@/app/server/books/internals/bookEventVersionWriter";
+import {
+  isSameDate,
+  rebuildEventsForDates,
+} from "@/app/server/books/internals/rebuildEventsForDates";
 
 export interface CreateBookParams {
   userId: string;
@@ -103,6 +107,19 @@ export interface UpdateBookParams {
   title?: string;
   authorName?: string;
   totalPages?: number;
+  /** Undefined leaves the date unchanged, null clears it. */
+  startDate?: Date | null;
+  /** Undefined leaves the date unchanged, null clears it. */
+  endDate?: Date | null;
+}
+
+function getStatusFromDates(
+  startDate: Date | null,
+  endDate: Date | null
+): BookStatus {
+  if (endDate) return BookStatus.READ;
+  if (startDate) return BookStatus.READING;
+  return BookStatus.WANT_TO_READ;
 }
 
 export async function updateBook(params: UpdateBookParams): Promise<{
@@ -130,6 +147,10 @@ export async function updateBook(params: UpdateBookParams): Promise<{
       title?: string;
       author_name?: string;
       total_pages?: number;
+      start_date?: Date | null;
+      end_date?: Date | null;
+      status?: BookStatus;
+      current_page?: number;
     } = {};
 
     if (params.title !== undefined) {
@@ -142,12 +163,89 @@ export async function updateBook(params: UpdateBookParams): Promise<{
       updateData.total_pages = params.totalPages;
     }
 
-    // Update book with provided fields
-    const book = await prisma.book.update({
-      where: {
-        sid: params.bookId,
-      },
-      data: updateData,
+    const newStartDate =
+      params.startDate === undefined
+        ? existingBook.start_date
+        : params.startDate;
+    const newEndDate =
+      params.endDate === undefined ? existingBook.end_date : params.endDate;
+    const datesChanged =
+      !isSameDate(existingBook.start_date, newStartDate) ||
+      !isSameDate(existingBook.end_date, newEndDate);
+
+    if (!datesChanged) {
+      const book = await prisma.book.update({
+        where: {
+          sid: params.bookId,
+        },
+        data: updateData,
+      });
+
+      return {
+        book: new Book(book),
+        error: null,
+      };
+    }
+
+    // Changing the dates rebuilds the event history to match, at a new version
+    const latestVersion = await getLatestBookEventVersion(params.bookId);
+    const finalPage =
+      params.totalPages ??
+      existingBook.total_pages ??
+      existingBook.current_page;
+    const { events, error } = rebuildEventsForDates({
+      events: await queryBookEventsAtLatestVersion(params.bookId, "asc"),
+      currentStartDate: existingBook.start_date,
+      currentEndDate: existingBook.end_date,
+      newStartDate,
+      newEndDate,
+      finalPage,
+    });
+
+    if (error) {
+      return {
+        book: null,
+        error,
+      };
+    }
+
+    updateData.start_date = newStartDate;
+    updateData.end_date = newEndDate;
+    if (existingBook.status !== BookStatus.ARCHIVED) {
+      updateData.status = getStatusFromDates(newStartDate, newEndDate);
+    }
+    if (newEndDate && !existingBook.end_date) {
+      updateData.current_page = finalPage;
+    }
+
+    const newVersion = latestVersion.version + 1;
+    const book = await prisma.$transaction(async (tx) => {
+      await createBookEventVersion(
+        {
+          bookSid: params.bookId,
+          version: newVersion,
+          description: "Rebuild events from edited start and end dates",
+        },
+        tx
+      );
+
+      await tx.bookEvent.createMany({
+        data: events.map((event) => ({
+          sid: uuidv4(),
+          book_sid: params.bookId,
+          event_type: event.eventType,
+          date_effective: event.dateEffective,
+          page_number: event.pageNumber,
+          version: newVersion,
+        })),
+      });
+
+      return tx.book.update({
+        where: {
+          sid: params.bookId,
+        },
+        data: updateData,
+      });
     });
 
     return {
@@ -296,6 +394,12 @@ export async function startBook(params: StartBookParams): Promise<{
 
     const bookEventSid = uuidv4();
 
+    // Starting again keeps the date the book was first started
+    const startDate =
+      existingBook.start_date && existingBook.start_date < params.dateEffective
+        ? existingBook.start_date
+        : params.dateEffective;
+
     // Update book status and create book event in a transaction
     const result = await prisma.$transaction(async (tx) => {
       // Update book status to READING and current_page
@@ -306,6 +410,8 @@ export async function startBook(params: StartBookParams): Promise<{
         data: {
           status: BookStatus.READING,
           current_page: params.currentPage,
+          start_date: startDate,
+          end_date: null,
         },
       });
 
@@ -414,6 +520,7 @@ export async function completeBook(params: CompleteBookParams): Promise<{
         data: {
           status: BookStatus.READ,
           current_page: finalPage,
+          end_date: params.dateEffective,
         },
       });
 
@@ -509,6 +616,7 @@ export async function uncompleteBook(params: UncompleteBookParams): Promise<{
         },
         data: {
           status: BookStatus.READING,
+          end_date: null,
         },
       });
 
